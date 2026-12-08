@@ -1,4 +1,4 @@
-# AccessCan
+# helpAcess
  
 ## Présentation
  
@@ -42,86 +42,62 @@ lancer le projet en prod avec prod publiée :
 
 ``docker compose -f compose.yaml run --rm --publish 8080:8080 app``
 
+## Ressources et URI
 
- ## Ressources et URI
- 
 L'interface suit le niveau 2 du modèle de maturité de Richardson : des ressources nommées, des verbes HTTP employés selon leur sens et des codes de statut qui portent le résultat.
- 
+
 Accès : **P** public, **C** contributeur connecté, **M** modérateur, **A** administrateur.
- 
+
 ### Arbre des ressources
- 
-```
-/
-├── etablissements                   
-│   └── {siret}
-│       └── signalement
-│           └── brouillon
-├── employeurs
-│   └── {siren}
-├── reponses
-│   └── {id}
-│       └── decision
-├── alertes
-│   └── {id}
-│       └── decision
-├── comptes
-├── compte
-│   └── mot-de-passe
-├── verifications
-│   └── {jeton}
-├── reinitialisations
-│   └── {jeton}
-├── session
-├── statistiques
-└── methodologie · mentions-legales · accessibilite · recours · confidentialite
-```
- 
+
+<img width="1299" height="736" alt="resource-tree" src="https://github.com/user-attachments/assets/0f0564af-ff87-4fd4-a79e-3c87ab97d642" />
+
 ### Opérations
- 
+
 | Ressource | Méthode | Effet | Accès | Réponses |
 |---|---|---|---|---|
 | `/` | `GET` | Accueil avec la carte | P | 200 |
-| `/etablissements?q=` | `GET` | Recherche par nom ou ville | P | 200 |
-| `/etablissements?bbox=` | `GET` | Positions en GeoJSON pour la carte | P | 200 |
-| `/etablissements/{siret}` | `GET` | Fiche, indicateurs, réponses publiées | P | 200, 404 |
-| `/etablissements/{siret}/signalement` | `GET` | Mon signalement sur cet établissement | C | 200, 404 |
-| `/etablissements/{siret}/signalement` | `PUT` | Envoi : crée ou remplace | C | 201, 200, 422 |
-| `/etablissements/{siret}/signalement` | `DELETE` | Retrait de mon signalement | C | 204 |
-| `/etablissements/{siret}/signalement/brouillon?etape=` | `GET` | Questionnaire en cours | C | 200 |
-| `/etablissements/{siret}/signalement/brouillon` | `PATCH` | Enregistre une étape | C | 200, 422 |
-| `/employeurs/{siren}` | `GET` | Établissements d'un même employeur | P | 200, 404 |
-| `/reponses` | `POST` | Demande de réponse d'un employeur | P | 201, 422 |
-| `/reponses?statut=` | `GET` | Réponses à relire | M | 200 |
-| `/reponses/{id}` | `GET` | Réponse et indicateur visé | M | 200, 404 |
-| `/reponses/{id}/decision` | `PUT` | Décision motivée, statut de la réponse mis à jour | M | 201, 409 |
-| `/alertes` | `POST` | Alerte sur un contenu | P | 201, 422 |
-| `/alertes?statut=` | `GET` | Alertes reçues | M | 200 |
-| `/alertes/{id}` | `GET` | Alerte et contenu visé | M | 200, 404 |
-| `/alertes/{id}/decision` | `PUT` | Décision motivée, statut de l'alerte mis à jour | M | 201, 409 |
-| `/comptes` | `POST` | Création du compte, envoi du lien de vérification | P | 202 |
-| `/compte` | `GET` | Mon compte et mes signalements | C | 200 |
-| `/compte` | `DELETE` | Suppression du compte | C | 204 |
-| `/compte/mot-de-passe` | `PUT` | Changement du mot de passe | C | 204, 422 |
-| `/verifications/{jeton}` | `GET` | Page de confirmation de l'adresse | P | 200, 404 |
-| `/verifications/{jeton}` | `PUT` | Confirmation de l'adresse | P | 204, 404 |
-| `/reinitialisations` | `POST` | Demande d'un lien de réinitialisation | P | 202 |
-| `/reinitialisations/{jeton}` | `GET` | Formulaire du nouveau mot de passe | P | 200, 404 |
-| `/reinitialisations/{jeton}` | `PUT` | Nouveau mot de passe | P | 204, 404, 422 |
+| `/establishments?q=` | `GET` | Recherche par nom ou ville | P | 200 |
+| `/establishments?bbox=` | `GET` | Positions en GeoJSON pour la carte | P | 200 |
+| `/establishments/{siret}` | `GET` | Fiche, indicateurs, réponses publiées | P | 200, 404 |
+| `/establishments/{siret}/report` | `GET` | Mon signalement sur cet établissement | C | 200, 404 |
+| `/establishments/{siret}/report` | `PUT` | Envoi : crée ou remplace | C | 201, 200, 422 |
+| `/establishments/{siret}/report` | `DELETE` | Retrait de mon signalement | C | 204 |
+| `/establishments/{siret}/report/draft?step=` | `GET` | Questionnaire en cours | C | 200 |
+| `/establishments/{siret}/report/draft` | `PATCH` | Enregistre une étape | C | 200, 422 |
+| `/employers/{siren}` | `GET` | Établissements d'un même employeur | P | 200, 404 |
+| `/responses` | `POST` | Demande de réponse d'un employeur | P | 201, 422 |
+| `/responses?status=` | `GET` | Réponses à relire | M | 200 |
+| `/responses/{id}` | `GET` | Réponse et indicateur visé | M | 200, 404 |
+| `/responses/{id}/decision` | `PUT` | Décision motivée, statut de la réponse mis à jour | M | 201, 409 |
+| `/flags` | `POST` | Alerte sur un contenu | P | 201, 422 |
+| `/flags?status=` | `GET` | Alertes reçues | M | 200 |
+| `/flags/{id}` | `GET` | Alerte et contenu visé | M | 200, 404 |
+| `/flags/{id}/decision` | `PUT` | Décision motivée, statut de l'alerte mis à jour | M | 201, 409 |
+| `/accounts` | `POST` | Création du compte, envoi du lien de vérification | P | 202 |
+| `/accounts/me` | `GET` | Mon compte et mes signalements | C | 200 |
+| `/accounts/me` | `DELETE` | Suppression du compte | C | 204 |
+| `/accounts/me/password` | `PUT` | Changement du mot de passe | C | 204, 422 |
+| `/email-verifications/{token}` | `GET` | Page de confirmation de l'adresse | P | 200, 404 |
+| `/email-verifications/{token}` | `PUT` | Confirmation de l'adresse | P | 204, 404 |
+| `/password-resets` | `POST` | Demande d'un lien de réinitialisation | P | 202 |
+| `/password-resets/{token}` | `GET` | Formulaire du nouveau mot de passe | P | 200, 404 |
+| `/password-resets/{token}` | `PUT` | Nouveau mot de passe | P | 204, 404, 422 |
 | `/session` | `POST` | Connexion par adresse e-mail | P | 204, 401, 429 |
 | `/session` | `DELETE` | Déconnexion | C | 204 |
-| `/statistiques` | `GET` | Export agrégé | A | 200 |
-| `/methodologie`, `/mentions-legales`, `/accessibilite`, `/recours`, `/confidentialite` | `GET` | Pages publiques | P | 200 |
- 
+| `/statistics` | `GET` | Export agrégé | A | 200 |
+| `/methodology`, `/legal-notice`, `/accessibility`, `/recourse`, `/privacy` | `GET` | Pages publiques | P | 200 |
+
 ### Pages de formulaire
- 
+
 Vues HTML sans effet, qui préparent une requête. Ce ne sont pas des ressources.
- 
+
 | Page | Prépare |
 |---|---|
-| `/comptes/nouveau` | `POST /comptes` |
-| `/session/nouvelle` | `POST /session` |
-| `/reinitialisations/nouvelle` | `POST /reinitialisations` |
-| `/reponses/nouvelle?indicateur={id}` | `POST /reponses` |
-| `/alertes/nouvelle?contenu={type}-{id}` | `POST /alertes` |
+| `/accounts/new` | `POST /accounts` |
+| `/session/new` | `POST /session` |
+| `/password-resets/new` | `POST /password-resets` |
+| `/responses/new?indicator={id}` | `POST /responses` |
+| `/flags/new?content={type}-{id}` | `POST /flags` |
+
  
