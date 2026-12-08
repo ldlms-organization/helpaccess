@@ -25,4 +25,20 @@ Chaque utilisateur ne pourra créer qu'un seul signalement par établissement, o
 ## Objectif du projet
  
 Le projet AccessCan à pour but de proposer une base de donnée collaborative sur l'accessibilité des entreprises au vu de la loi française, Les utilisateurs sont invités à remplir un questionnaire permettant de renseigner les potentiels manquements en terme d'accessibilité, et les potentiels manquements à la loi qu'il sont pu constater. L'application se servant ensuite de ces questionnaires pour construire des indicateurs. Trois signalements indiquant le manque d'un accès PMR feront donc apparaitre sur la fiche de l'établissement un indicateur signalant que cette entreprise n'assure pas l'accessibilité des lieux aux personnes à mobilité réduite. Le site appelle l'API publique AccessLibre afin d'afficher les recommandations de l'état concernant les indicateurs relevés.
+
+## CLI
+
+un environement de dev et un environement de prod
+
+lancer le projet en dev :
+
+``docker compose up --build --watch``
+
+lancer le projet en prod (aucun port publié, le network du reverse-proxy sera utilisé en prod) :
+
+``docker compose -f compose.yaml up --build -d``
+
+lancer le projet en prod avec prod publiée :
+
+``docker compose -f compose.yaml run --rm --publish 8080:8080 app``
  
