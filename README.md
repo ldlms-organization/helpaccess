@@ -53,7 +53,7 @@ Accès : **P** public, **C** contributeur connecté, **M** modérateur, **A** ad
  
 ```
 /
-├── etablissements                    ?q=  recherche   ·   ?bbox=  carte
+├── etablissements                   
 │   └── {siret}
 │       └── signalement
 │           └── brouillon
