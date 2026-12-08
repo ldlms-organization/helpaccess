@@ -1,0 +1,25 @@
+services:
+  postgres:
+    ports:
+      - '5432:5432'
+
+  app:
+    build:
+      target: dev
+    ports:
+      - '8080:8080'
+    volumes:
+      - 'cache-maven:/root/.m2'
+    develop:
+      watch:
+        - action: sync+exec
+          path: ./src
+          target: /app/src
+          initial_sync: true
+          exec:
+            command: mvn compile -o -q -B
+        - action: rebuild
+          path: ./pom.xml
+
+volumes:
+  cache-maven:

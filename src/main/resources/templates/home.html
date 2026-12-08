@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Accueil – Signalements d'accessibilité</title>
+    <script th:src="@{/js/htmx.min.js}" defer></script>
+</head>
+<body>
+<a href="#contenu">Aller au contenu</a>
+<header>
+    <p>Collectif Seuil</p>
+</header>
+<main id="contenu">
+    <h1>Signalements d'accessibilité des employeurs test</h1>
+    <button type="button" th:hx-get="@{/heure}" hx-target="#resultat" hx-swap="innerHTML">
+        Afficher l'heure du serveur
+    </button>
+    <p id="resultat" role="status"></p>
+</main>
+</body>
+</html>
