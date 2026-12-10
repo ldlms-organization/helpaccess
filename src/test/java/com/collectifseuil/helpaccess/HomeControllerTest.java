@@ -43,6 +43,6 @@ class HomeControllerTest {
     void apiDocsAreNotPublicByDefault() throws Exception {
         mockMvc.perform(get("/swagger-ui.html"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrlPattern("**/login"));
+                .andExpect(redirectedUrl("/login"));
     }
 }
