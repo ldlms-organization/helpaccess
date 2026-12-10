@@ -6,8 +6,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class HelpaccessApplication {
 
-	public static void main(String[] args) {
-		SpringApplication.run(HelpaccessApplication.class, args);
-	}
-
+    public static void main(String[] args) {
+        SpringApplication.run(HelpaccessApplication.class, args);
+    }
 }

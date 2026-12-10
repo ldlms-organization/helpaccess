@@ -1,13 +1,10 @@
 package com.collectifseuil.helpaccess.controller;
 
-
+import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
-
-import java.time.LocalTime;
-import java.time.temporal.ChronoUnit;
-
 
 @Controller
 public class HomeController {

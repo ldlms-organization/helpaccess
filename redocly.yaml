@@ -1,0 +1,9 @@
+# OpenAPI lint configuration (Redocly CLI), read by: npx @redocly/cli@2 lint
+# recommended-strict turns every warning of the recommended ruleset into an error,
+# so any new problem fails the pipeline. Known exceptions are listed one by one
+# in .redocly.lint-ignore.yaml.
+apis:
+  helpaccess:
+    root: src/main/resources/static/openapi.yaml
+extends:
+  - recommended-strict
