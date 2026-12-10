@@ -13,7 +13,7 @@ COPY src/ src/
 RUN --mount=type=cache,target=/root/.m2 mvn package -DskipTests -B
 
 # Production
-FROM eclipse-temurin:21-jre AS prod
+FROM eclipse-temurin:24-jre AS prod
 WORKDIR /app
 RUN useradd --system --uid 1001 app
 COPY --from=build /app/target/*.jar app.jar
