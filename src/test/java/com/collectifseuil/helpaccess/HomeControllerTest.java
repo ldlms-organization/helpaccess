@@ -1,9 +1,7 @@
 package com.collectifseuil.helpaccess;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.collectifseuil.helpaccess.config.SecurityConfig;
 import com.collectifseuil.helpaccess.controller.HomeController;
@@ -39,5 +37,12 @@ class HomeControllerTest {
     void otherPagesRedirectToLogin() throws Exception {
         mockMvc.perform(get("/private"))
                 .andExpect(status().is3xxRedirection());
+    }
+
+    @Test
+    void apiDocsAreNotPublicByDefault() throws Exception {
+        mockMvc.perform(get("/swagger-ui.html"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/login"));
     }
 }

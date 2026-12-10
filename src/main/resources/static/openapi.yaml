@@ -1,0 +1,836 @@
+openapi: 3.1.0
+info:
+  title: helpaccess
+  version: 0.1.0
+  summary: Reports on the accessibility of employers' premises
+  description: |
+    HTTP contract of the helpaccess web application (Richardson maturity level 2).
+
+    The application renders its pages on the server with Thymeleaf. Responses are
+    HTML pages, or HTML fragments when the request comes from htmx
+    (`HX-Request: true` header). The only JSON response is the GeoJSON used by the map.
+
+    **HTTP methods.** htmx sends `PUT`, `PATCH` and `DELETE` as such. A plain HTML form
+    sends `POST` with a hidden `_method` field, which Spring's hidden method filter
+    turns into the documented method.
+
+    **After a form.** The success codes below are those returned to htmx. A plain HTML
+    form submission receives `303 See Other` to the resulting page instead
+    (Post/Redirect/Get).
+
+    **Security.** Signed-in requests carry the session cookie. Every request that
+    changes something carries the CSRF token, in the `X-CSRF-TOKEN` header (htmx)
+    or in the `_csrf` form field. Access levels are given in `x-roles`:
+    `CONTRIBUTOR`, `MODERATOR`, `ADMINISTRATOR`; an operation without `x-roles`
+    is public.
+
+servers:
+  - url: http://localhost:8080
+    description: Local development
+
+tags:
+  - name: Pages
+    description: Public pages that explain the platform and its rules
+  - name: Establishments
+    description: Search, map and establishment pages built from the Sirene register
+  - name: Reports
+    description: A contributor's report on an establishment, and the questionnaire in progress
+  - name: Employers
+    description: Legal units that group establishments
+  - name: Employer responses
+    description: Answers of employers to indicators, published after moderation
+  - name: Flags
+    description: Flags raised on published content, and their moderation
+  - name: Accounts
+    description: Contributor accounts, email verification and passwords
+  - name: Session
+    description: Sign in and sign out
+  - name: Statistics
+    description: Aggregated figures for the association
+  - name: Forms
+    description: Form views with no side effect, which prepare a request
+
+security: []
+
+paths:
+  /:
+    get:
+      tags: [Pages]
+      operationId: getHome
+      summary: Home page with the map
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+
+  /establishments:
+    get:
+      tags: [Establishments]
+      operationId: searchEstablishments
+      summary: Search by name or city, or positions for the map
+      description: |
+        Give either `q` or `bbox`. With `q`, the result is an HTML list of
+        establishments. With `bbox`, the result is the positions of the establishments
+        in the visible area, as GeoJSON. Establishments with diffusion status `P`
+        never appear.
+      parameters:
+        - name: q
+          in: query
+          description: Name or city, typos tolerated
+          schema: { type: string, minLength: 2, maxLength: 100 }
+        - name: bbox
+          in: query
+          description: Visible area of the map, as west,south,east,north in WGS 84
+          schema:
+            type: string
+            pattern: '^-?\d+(\.\d+)?(,-?\d+(\.\d+)?){3}$'
+          example: '2.22,48.81,2.47,48.90'
+      responses:
+        '200':
+          description: Search results or positions
+          content:
+            text/html:
+              schema: { type: string }
+            application/geo+json:
+              schema: { $ref: '#/components/schemas/EstablishmentPositions' }
+        '400':
+          description: Neither or both of `q` and `bbox`, or a malformed `bbox`
+
+  /establishments/{siret}:
+    parameters:
+      - $ref: '#/components/parameters/Siret'
+    get:
+      tags: [Establishments]
+      operationId: getEstablishment
+      summary: Establishment page, published indicators and employer responses
+      description: Answers 404 for an unknown establishment and for one with diffusion status `P`.
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /establishments/{siret}/report:
+    parameters:
+      - $ref: '#/components/parameters/Siret'
+    get:
+      tags: [Reports]
+      operationId: getMyReport
+      summary: My report on this establishment
+      x-roles: [CONTRIBUTOR]
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '302': { $ref: '#/components/responses/SignInRequired' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Reports]
+      operationId: putMyReport
+      summary: Submit my report, creating it or replacing the previous one
+      description: One report per account and per establishment (decision D8). A new submission replaces the previous report.
+      x-roles: [CONTRIBUTOR]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: '#/components/schemas/ReportSubmission' }
+            encoding:
+              answers: { style: deepObject, explode: true }
+      responses:
+        '200': { description: Previous report replaced }
+        '201': { description: Report created }
+        '302': { $ref: '#/components/responses/SignInRequired' }
+        '303': { $ref: '#/components/responses/SeeOther' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Reports]
+      operationId: deleteMyReport
+      summary: Withdraw my report
+      x-roles: [CONTRIBUTOR]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204': { description: Report withdrawn }
+        '302': { $ref: '#/components/responses/SignInRequired' }
+        '303': { $ref: '#/components/responses/SeeOther' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /establishments/{siret}/report/draft:
+    parameters:
+      - $ref: '#/components/parameters/Siret'
+    get:
+      tags: [Reports]
+      operationId: getReportDraft
+      summary: Questionnaire in progress, at the given step
+      x-roles: [CONTRIBUTOR]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: step
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '302': { $ref: '#/components/responses/SignInRequired' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Reports]
+      operationId: patchReportDraft
+      summary: Save one step of the questionnaire
+      x-roles: [CONTRIBUTOR]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: '#/components/schemas/DraftStep' }
+            encoding:
+              answers: { style: deepObject, explode: true }
+      responses:
+        '200': { description: 'Step saved, next step returned' }
+        '302': { $ref: '#/components/responses/SignInRequired' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /employers/{siren}:
+    parameters:
+      - $ref: '#/components/parameters/Siren'
+    get:
+      tags: [Employers]
+      operationId: getEmployer
+      summary: Establishments of the same employer
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /responses:
+    post:
+      tags: [Employer responses]
+      operationId: createEmployerResponse
+      summary: Ask to publish an employer response to an indicator
+      description: The response is published only after a moderator accepts it.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: '#/components/schemas/EmployerResponseForm' }
+      responses:
+        '201': { description: 'Response received, waiting for moderation' }
+        '303': { $ref: '#/components/responses/SeeOther' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    get:
+      tags: [Employer responses]
+      operationId: listEmployerResponses
+      summary: Employer responses to review
+      x-roles: [MODERATOR]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ModerationStatus'
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '302': { $ref: '#/components/responses/SignInRequired' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /responses/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Employer responses]
+      operationId: getEmployerResponse
+      summary: Employer response and the indicator it answers
+      x-roles: [MODERATOR]
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '302': { $ref: '#/components/responses/SignInRequired' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /responses/{id}/decision:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [Employer responses]
+      operationId: decideEmployerResponse
+      summary: Record the moderation decision on an employer response
+      description: '`ACCEPTED` publishes the response on the establishment page. The status of the response follows the decision.'
+      x-roles: [MODERATOR]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: '#/components/schemas/ModerationDecisionForm' }
+      responses:
+        '201': { description: Decision recorded }
+        '302': { $ref: '#/components/responses/SignInRequired' }
+        '303': { $ref: '#/components/responses/SeeOther' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/AlreadyDecided' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /flags:
+    post:
+      tags: [Flags]
+      operationId: createFlag
+      summary: Flag a published indicator or employer response
+      description: No account needed; a contact email address is asked.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: '#/components/schemas/FlagForm' }
+      responses:
+        '201': { description: Flag received }
+        '303': { $ref: '#/components/responses/SeeOther' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    get:
+      tags: [Flags]
+      operationId: listFlags
+      summary: Flags received
+      x-roles: [MODERATOR]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ModerationStatus'
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '302': { $ref: '#/components/responses/SignInRequired' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /flags/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Flags]
+      operationId: getFlag
+      summary: Flag and the content it targets
+      x-roles: [MODERATOR]
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '302': { $ref: '#/components/responses/SignInRequired' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /flags/{id}/decision:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [Flags]
+      operationId: decideFlag
+      summary: Record the moderation decision on a flag
+      description: '`ACCEPTED` upholds the flag and withdraws the targeted content. The status of the flag follows the decision.'
+      x-roles: [MODERATOR]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: '#/components/schemas/ModerationDecisionForm' }
+      responses:
+        '201': { description: Decision recorded }
+        '302': { $ref: '#/components/responses/SignInRequired' }
+        '303': { $ref: '#/components/responses/SeeOther' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/AlreadyDecided' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /accounts:
+    post:
+      tags: [Accounts]
+      operationId: createAccount
+      summary: Create an account and send the verification link
+      description: Same answer whether the address is already used or not, so that nobody can find out which addresses have an account.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: '#/components/schemas/AccountForm' }
+      responses:
+        '202': { $ref: '#/components/responses/CheckYourMailbox' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /accounts/me:
+    get:
+      tags: [Accounts]
+      operationId: getMyAccount
+      summary: My account and my reports
+      x-roles: [CONTRIBUTOR]
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '302': { $ref: '#/components/responses/SignInRequired' }
+    delete:
+      tags: [Accounts]
+      operationId: deleteMyAccount
+      summary: Delete my account
+      x-roles: [CONTRIBUTOR]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204': { description: Account deleted and session closed }
+        '302': { $ref: '#/components/responses/SignInRequired' }
+        '303': { $ref: '#/components/responses/SeeOther' }
+
+  /accounts/me/password:
+    put:
+      tags: [Accounts]
+      operationId: changeMyPassword
+      summary: Change my password
+      x-roles: [CONTRIBUTOR]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: '#/components/schemas/PasswordChangeForm' }
+      responses:
+        '204': { description: Password changed }
+        '302': { $ref: '#/components/responses/SignInRequired' }
+        '303': { $ref: '#/components/responses/SeeOther' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /email-verifications/{token}:
+    parameters:
+      - $ref: '#/components/parameters/Token'
+    get:
+      tags: [Accounts]
+      operationId: getEmailVerification
+      summary: Page that confirms the email address
+      description: Opening the link changes nothing; the confirmation is a separate request, so that mail scanners following links cannot confirm an address.
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Accounts]
+      operationId: confirmEmailAddress
+      summary: Confirm the email address
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204': { description: 'Address confirmed, account active' }
+        '303': { $ref: '#/components/responses/SeeOther' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /password-resets:
+    post:
+      tags: [Accounts]
+      operationId: requestPasswordReset
+      summary: Ask for a password reset link
+      description: Same answer whether the address has an account or not.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: '#/components/schemas/PasswordResetRequest' }
+      responses:
+        '202': { $ref: '#/components/responses/CheckYourMailbox' }
+
+  /password-resets/{token}:
+    parameters:
+      - $ref: '#/components/parameters/Token'
+    get:
+      tags: [Accounts]
+      operationId: getPasswordReset
+      summary: New password form
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Accounts]
+      operationId: resetPassword
+      summary: Set the new password
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: '#/components/schemas/NewPasswordForm' }
+      responses:
+        '204': { description: 'Password changed, other sessions closed' }
+        '303': { $ref: '#/components/responses/SeeOther' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /session:
+    post:
+      tags: [Session]
+      operationId: signIn
+      summary: Sign in with an email address
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: '#/components/schemas/SignInForm' }
+      responses:
+        '204':
+          description: Signed in
+          headers:
+            Set-Cookie:
+              description: New session cookie
+              schema: { type: string }
+        '303': { $ref: '#/components/responses/SeeOther' }
+        '401': { description: 'Wrong email address or password, same message in both cases' }
+        '429':
+          description: Too many attempts
+          headers:
+            Retry-After:
+              description: Seconds before the next attempt
+              schema: { type: integer }
+    delete:
+      tags: [Session]
+      operationId: signOut
+      summary: Sign out
+      x-roles: [CONTRIBUTOR]
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204': { description: Signed out }
+        '303': { $ref: '#/components/responses/SeeOther' }
+
+  /statistics:
+    get:
+      tags: [Statistics]
+      operationId: getStatistics
+      summary: Aggregated export
+      x-roles: [ADMINISTRATOR]
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Aggregated figures, with no personal data
+          content:
+            text/csv:
+              schema: { type: string }
+        '302': { $ref: '#/components/responses/SignInRequired' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /methodology:
+    get:
+      tags: [Pages]
+      operationId: getMethodology
+      summary: How indicators are computed and published
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+  /legal-notice:
+    get:
+      tags: [Pages]
+      operationId: getLegalNotice
+      summary: Legal notice
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+  /accessibility:
+    get:
+      tags: [Pages]
+      operationId: getAccessibilityStatement
+      summary: Accessibility statement
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+  /recourse:
+    get:
+      tags: [Pages]
+      operationId: getRecourse
+      summary: Where to report discrimination
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+  /privacy:
+    get:
+      tags: [Pages]
+      operationId: getPrivacyPolicy
+      summary: Privacy policy
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+
+  /accounts/new:
+    get:
+      tags: [Forms]
+      operationId: getAccountForm
+      summary: Form for POST /accounts
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+  /session/new:
+    get:
+      tags: [Forms]
+      operationId: getSignInForm
+      summary: Form for POST /session
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+  /password-resets/new:
+    get:
+      tags: [Forms]
+      operationId: getPasswordResetRequestForm
+      summary: Form for POST /password-resets
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+  /responses/new:
+    get:
+      tags: [Forms]
+      operationId: getEmployerResponseForm
+      summary: Form for POST /responses
+      parameters:
+        - name: indicator
+          in: query
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /flags/new:
+    get:
+      tags: [Forms]
+      operationId: getFlagForm
+      summary: Form for POST /flags
+      parameters:
+        - name: content
+          in: query
+          required: true
+          description: Targeted content, as type-id
+          schema:
+            type: string
+            pattern: '^(indicator|response)-\d+$'
+          example: indicator-42
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+
+  parameters:
+    Siret:
+      name: siret
+      in: path
+      required: true
+      description: Establishment number (Sirene)
+      schema: { type: string, pattern: '^\d{14}$' }
+    Siren:
+      name: siren
+      in: path
+      required: true
+      description: Employer number (Sirene)
+      schema: { type: string, pattern: '^\d{9}$' }
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+    Token:
+      name: token
+      in: path
+      required: true
+      description: Single-use token sent by email
+      schema: { type: string, minLength: 32, maxLength: 128 }
+    ModerationStatus:
+      name: status
+      in: query
+      schema:
+        type: string
+        enum: [PENDING, ACCEPTED, REJECTED]
+        default: PENDING
+    CsrfToken:
+      name: X-CSRF-TOKEN
+      in: header
+      required: false
+      description: CSRF token, sent by htmx; a plain form sends it in the `_csrf` field instead. One of the two is required.
+      schema: { type: string }
+
+  responses:
+    Html:
+      description: HTML page, or fragment for an htmx request
+      content:
+        text/html:
+          schema: { type: string }
+    NotFound:
+      description: Unknown resource, or not published
+      content:
+        text/html:
+          schema: { type: string }
+    ValidationError:
+      description: Invalid form, returned with the error messages next to the fields
+      content:
+        text/html:
+          schema: { type: string }
+    SeeOther:
+      description: Plain form submission done, redirect to the resulting page
+      headers:
+        Location:
+          schema: { type: string, format: uri-reference }
+    SignInRequired:
+      description: Not signed in, redirect to the sign-in form
+      headers:
+        Location:
+          schema: { type: string, const: /session/new }
+    Forbidden:
+      description: Signed in without the required role
+    AlreadyDecided:
+      description: A decision already exists for this item
+    CheckYourMailbox:
+      description: Request received; a link is sent by email if the request can be honoured
+      content:
+        text/html:
+          schema: { type: string }
+
+  schemas:
+    Answers:
+      type: object
+      description: Answers by stable question code (decision D2); a multiple-choice question takes several choice codes
+      additionalProperties:
+        oneOf:
+          - type: string
+          - type: array
+            items: { type: string }
+            minItems: 1
+      example:
+        ENTRANCE_STEP: NO_STEP
+        SIGNAGE: [PICTOGRAMS, LARGE_PRINT]
+
+    ReportSubmission:
+      type: object
+      required: [questionnaireVersion, observationPeriod, answers]
+      properties:
+        questionnaireVersion:
+          type: integer
+          minimum: 1
+          description: Number of the questionnaire version answered
+        observationPeriod:
+          type: string
+          pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+          description: Month of the observation
+          example: '2026-11'
+        answers: { $ref: '#/components/schemas/Answers' }
+
+    DraftStep:
+      type: object
+      required: [step, answers]
+      properties:
+        step: { type: integer, minimum: 1 }
+        answers: { $ref: '#/components/schemas/Answers' }
+
+    EmployerResponseForm:
+      type: object
+      required: [indicator, text, contactEmail]
+      properties:
+        indicator: { type: integer, format: int64 }
+        text: { type: string, minLength: 1, maxLength: 2000 }
+        contactEmail: { type: string, format: email, maxLength: 254 }
+
+    FlagForm:
+      type: object
+      required: [content, reason, contactEmail]
+      properties:
+        content:
+          type: string
+          pattern: '^(indicator|response)-\d+$'
+        reason:
+          type: string
+          description: Code of a reason from the closed list
+        contactEmail: { type: string, format: email, maxLength: 254 }
+
+    ModerationDecisionForm:
+      type: object
+      required: [outcome, reason]
+      properties:
+        outcome:
+          type: string
+          enum: [ACCEPTED, REJECTED]
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Reason given by the moderator
+
+    AccountForm:
+      type: object
+      required: [email, password, termsAccepted]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, format: password, minLength: 12, maxLength: 128 }
+        termsAccepted:
+          type: boolean
+          description: Acceptance of the terms of use and of the privacy policy
+
+    PasswordChangeForm:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string, format: password }
+        newPassword: { type: string, format: password, minLength: 12, maxLength: 128 }
+
+    PasswordResetRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+
+    NewPasswordForm:
+      type: object
+      required: [newPassword]
+      properties:
+        newPassword: { type: string, format: password, minLength: 12, maxLength: 128 }
+
+    SignInForm:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, format: password }
+
+    EstablishmentPositions:
+      type: object
+      description: GeoJSON FeatureCollection, one point per establishment
+      required: [type, features]
+      properties:
+        type: { const: FeatureCollection }
+        features:
+          type: array
+          items:
+            type: object
+            required: [type, geometry, properties]
+            properties:
+              type: { const: Feature }
+              geometry:
+                type: object
+                required: [type, coordinates]
+                properties:
+                  type: { const: Point }
+                  coordinates:
+                    type: array
+                    items: { type: number }
+                    minItems: 2
+                    maxItems: 2
+                    description: Longitude, latitude
+              properties:
+                type: object
+                required: [siret, name, locationPrecision]
+                properties:
+                  siret: { type: string, pattern: '^\d{14}$' }
+                  name: { type: string }
+                  locationPrecision:
+                    type: string
+                    description: Precision of the position, shown on the map

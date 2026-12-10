@@ -2,9 +2,9 @@ services:
   postgres:
     image: 'postgis/postgis:17-3.6'
     environment:
-      - 'POSTGRES_DB=signalements'
-      - 'POSTGRES_USER=signalements'
-      - 'POSTGRES_PASSWORD=secret'
+      POSTGRES_DB: signalements
+      POSTGRES_USER: signalements
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env, see .env.example}
     volumes:
       - 'donnees-postgres:/var/lib/postgresql/data'
     healthcheck:
@@ -18,9 +18,10 @@ services:
       context: .
       target: prod
     environment:
-      - 'SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/signalements'
-      - 'SPRING_DATASOURCE_USERNAME=signalements'
-      - 'SPRING_DATASOURCE_PASSWORD=secret'
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/signalements
+      SPRING_DATASOURCE_USERNAME: signalements
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env, see .env.example}
     depends_on:
       postgres:
         condition: service_healthy
