@@ -57,7 +57,7 @@ jobs:
 
       # Checks that the production image builds; pushing it comes with continuous deployment
       - name: Build production image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           target: prod
