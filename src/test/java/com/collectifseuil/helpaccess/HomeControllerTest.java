@@ -20,9 +20,7 @@ class HomeControllerTest {
 
     @Test
     void homePageIsPublic() throws Exception {
-        mockMvc.perform(get("/"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("home"));
+        mockMvc.perform(get("/")).andExpect(status().isOk()).andExpect(view().name("home"));
     }
 
     @Test
@@ -35,8 +33,7 @@ class HomeControllerTest {
 
     @Test
     void otherPagesRedirectToLogin() throws Exception {
-        mockMvc.perform(get("/private"))
-                .andExpect(status().is3xxRedirection());
+        mockMvc.perform(get("/private")).andExpect(status().is3xxRedirection());
     }
 
     @Test

@@ -10,9 +10,8 @@ import org.testcontainers.utility.DockerImageName;
 public class TestcontainersConfiguration {
 
     // Same image as compose.yaml: the Flyway migrations need PostGIS and pg_trgm
-    private static final DockerImageName POSTGIS = DockerImageName
-            .parse("postgis/postgis:17-3.5")
-            .asCompatibleSubstituteFor("postgres");
+    private static final DockerImageName POSTGIS =
+            DockerImageName.parse("postgis/postgis:17-3.5").asCompatibleSubstituteFor("postgres");
 
     @Bean
     @ServiceConnection

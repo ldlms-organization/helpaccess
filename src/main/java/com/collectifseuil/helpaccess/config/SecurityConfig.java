@@ -10,20 +10,16 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 public class SecurityConfig {
 
-    private static final String[] PUBLIC_PATHS = {
-            "/", "/hours", "/js/**", "/css/**", "/error"
-    };
+    private static final String[] PUBLIC_PATHS = {"/", "/hours", "/js/**", "/css/**", "/error"};
 
     private static final String[] API_DOCS_PATHS = {
-            "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/openapi.yaml"
+        "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/openapi.yaml"
     };
 
     @Bean
     SecurityFilterChain securityFilterChain(
-            HttpSecurity http,
-            @Value("${springdoc.api-docs.enabled:false}") boolean apiDocsEnabled) throws Exception {
-        http
-                .authorizeHttpRequests(auth -> {
+            HttpSecurity http, @Value("${springdoc.api-docs.enabled:false}") boolean apiDocsEnabled) throws Exception {
+        http.authorizeHttpRequests(auth -> {
                     auth.requestMatchers(PUBLIC_PATHS).permitAll();
                     if (apiDocsEnabled) {
                         auth.requestMatchers(API_DOCS_PATHS).permitAll();
