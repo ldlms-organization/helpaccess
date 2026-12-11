@@ -1,0 +1,35 @@
+# Server stacks (integration and prod on the VPS), on top of compose.yaml:
+#   docker compose --env-file ../.env -f compose.yaml -f compose.prod.yaml pull app
+#   docker compose --env-file ../.env -f compose.yaml -f compose.prod.yaml up -d --no-build
+# The .env of each stack sets COMPOSE_PROJECT_NAME, POSTGRES_PASSWORD, APP_VERSION
+# and the memory limits.
+
+services:
+  postgres:
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: ${DB_MEM_LIMIT:-256m}
+
+  app:
+    # Image built once by the CI; the server never builds
+    image: ghcr.io/ldlms-organization/helpaccess:${APP_VERSION:?set APP_VERSION in .env}
+    restart: unless-stopped
+    environment:
+      # The JVM sizes its heap from the container limit
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+    deploy:
+      resources:
+        limits:
+          memory: ${APP_MEM_LIMIT:-640m}
+    networks:
+      default: {}
+      proxy:
+        # Name used by Caddy: helpaccess-integration-app or helpaccess-prod-app
+        aliases:
+          - ${COMPOSE_PROJECT_NAME:?set COMPOSE_PROJECT_NAME in .env}-app
+
+networks:
+  proxy:
+    external: true
