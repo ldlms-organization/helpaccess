@@ -74,8 +74,7 @@ jobs:
     env:
       REDOCLY_TELEMETRY: 'off'
     steps:
-      - uses: actions/checkout@v6
-
+      - uses: actions/checkout@v7
       # Lints src/main/resources/static/openapi.yaml with the rules of redocly.yaml
       - name: Lint the API contract
         run: npx --yes @redocly/cli@2 lint --format=github-actions
